@@ -1,0 +1,74 @@
+enum AdType {
+  VIDEO_PREROLL
+  VIDEO_MIDROLL
+  VIDEO_POSTROLL
+  VIDEO_BUMPER
+  REWARDED_VIDEO
+  BANNER
+  POPUP
+  OVERLAY
+}
+
+model AdCampaign {
+  id            String   @id @default(uuid())
+  title         String
+  type          AdType
+  mediaUrl      String   
+  targetUrl     String?  
+  duration      Int      @default(0)  
+  skipAfter     Int      @default(5)  
+  isActive      Boolean  @default(true)
+  
+  viewsCount    Int      @default(0)
+  clicksCount   Int      @default(0)
+
+  midrollOffset Int?   
+
+  targetCountries String[] @default([])
+  targetGenres    String[] @default([])
+
+  startDate     DateTime?
+  endDate       DateTime?
+  maxViews      Int?
+  ctaText       String?
+  rewardCoins   Int      @default(0)
+
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([type])
+  @@index([isActive])
+}
+
+model AdSettings {
+  id              String   @id @default("singleton")
+  adsEnabled      Boolean  @default(true)
+  midrollInterval Int      @default(300) 
+  maxAdsPerVideo  Int      @default(3)   
+  
+  maxPrerollAds   Int      @default(1)
+  maxMidrollAds   Int      @default(1)
+  maxPostrollAds  Int      @default(1)
+
+  adCooldownSeconds Int    @default(180)
+  maxDailyAdRewards Int    @default(5)
+  defaultRewardCoins Int   @default(25)
+  campaignPriority   String   @default("CUSTOM_FIRST")
+  
+  adProvider             String   @default("ADSTERRA") // "ADSTERRA" | "MONETAG" | "EXOCLICK" | "MANUAL_OVERRIDE" | "HYBRID"
+  adsterraVastUrl        String?  @default("")
+  adsterraDirectLink     String?  @default("")
+  adsterraBannerEnabled  Boolean  @default(true)
+  adsterraVideoEnabled   Boolean  @default(true)
+  monetagSmartlinkUrl    String   @default("https://omg10.com/4/11509215")
+  monetagBannerEnabled   Boolean  @default(true)
+  monetagVideoEnabled    Boolean  @default(true)
+  monetagPopupEnabled    Boolean  @default(true)
+  monetagRewardEnabled   Boolean  @default(true)
+  manualOverridePriority Boolean  @default(false)
+  exoclickVastUrl        String?  @default("")
+  videoAdProvider        String   @default("ADSTERRA") // "ADSTERRA" | "EXOCLICK" | "COMMERCIAL"
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}

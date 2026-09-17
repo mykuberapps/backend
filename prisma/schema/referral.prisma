@@ -1,0 +1,121 @@
+enum ReferralEventType {
+  SIGNUP
+  FIRST_WATCH
+  FIRST_EARNING
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  REWARDED
+  REJECTED
+}
+
+model ReferralCode {
+  id       String  @id @default(uuid())
+  userId   String  @unique
+  code     String  @unique
+  isActive Boolean @default(true)
+
+  createdAt DateTime @default(now())
+
+  user      User       @relation(fields: [userId], references: [id])
+  referrals Referral[]
+
+  @@index([code])
+}
+
+model Referral {
+  id String @id @default(uuid())
+
+  referrerId     String
+  refereeId      String  @unique
+  codeUsed       String
+  referralCodeId String?
+
+  status ReferralStatus @default(PENDING)
+
+  signupAt    DateTime  @default(now())
+  qualifiedAt DateTime?
+  rewardedAt  DateTime?
+
+  referenceId String?
+
+  // Anti-fraud
+  deviceId        String?
+  ipAddress       String?
+  isSuspicious    Boolean @default(false)
+  suspicionReason String?
+
+  referrerReward Int      @default(0)
+  refereeReward  Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  referrer     User                @relation("Referrer", fields: [referrerId], references: [id])
+  referee      User                @relation("Referee", fields: [refereeId], references: [id])
+  referralCode ReferralCode?       @relation(fields: [referralCodeId], references: [id])
+  rewardLogs   ReferralRewardLog[]
+
+  @@index([referrerId])
+  @@index([refereeId])
+}
+
+model ReferralSettings {
+  id String @id @default(uuid())
+
+  triggerEvent   ReferralEventType @default(FIRST_WATCH)
+  referrerReward Int
+  refereeReward  Int
+
+  maxPerUser Int?
+  isActive   Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model ReferralActivity {
+  id     String            @id @default(uuid())
+  userId String
+  type   ReferralEventType
+
+  referenceId String?
+  metadata    Json?
+
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@index([type])
+}
+
+model ReferralRewardLog {
+  id String @id @default(uuid())
+
+  referralId String
+  referrerId String
+  refereeId  String
+
+  referrerReward Int @default(0)
+  refereeReward  Int @default(0)
+
+  referenceId String?
+  createdAt   DateTime @default(now())
+
+  referral Referral @relation(fields: [referralId], references: [id])
+
+  @@index([referrerId])
+  @@index([refereeId])
+}
+
+model ReferralGuide {
+  id          String @id @default(uuid())
+  stepNumber  Int
+  title       String
+  description String
+  icon        String @default("Info")
+
+  updatedAt DateTime @updatedAt
+  createdAt DateTime @default(now())
+}

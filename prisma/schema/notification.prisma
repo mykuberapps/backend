@@ -1,0 +1,63 @@
+enum NotificationType {
+  SYSTEM
+  PROMO
+  REWARD
+  MOVIE
+  UPDATE
+}
+
+enum TargetType {
+  ALL
+  SELECTED
+}
+
+model Notification {
+  id             String           @id @default(uuid())
+  title          String
+  message        String
+  type           NotificationType @default(SYSTEM)
+  imageUrl       String?
+  actionUrl      String?
+  targetType     TargetType       @default(ALL)
+  targetUserIds  String[]         @default([])
+  sentBy         String           @default("ADMIN")
+  totalSent      Int              @default(0)
+  totalRead      Int              @default(0)
+  createdAt      DateTime         @default(now())
+
+  userNotifications UserNotification[]
+
+  @@index([createdAt])
+  @@index([type])
+}
+
+model UserNotification {
+  id             String       @id @default(uuid())
+  userId         String
+  notificationId String
+  isRead         Boolean      @default(false)
+  readAt         DateTime?
+  isDismissed    Boolean      @default(false)
+  createdAt      DateTime     @default(now())
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  notification Notification @relation(fields: [notificationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, notificationId])
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
+}
+
+model PushToken {
+  id         String   @id @default(uuid())
+  userId     String?
+  token      String   @unique
+  platform   String   @default("android")
+  deviceInfo String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}

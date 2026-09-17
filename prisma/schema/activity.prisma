@@ -1,0 +1,32 @@
+enum MoveCategory {
+  AUTH
+  NAVIGATION
+  VIDEO
+  AD
+  WALLET
+  SEARCH
+  NOTIFICATION
+  REFERRAL
+}
+
+model UserMove {
+  id        String       @id @default(uuid())
+  userId    String?
+  sessionId String?
+  category  MoveCategory @default(NAVIGATION)
+  action    String       // e.g. 'LOGIN_SUCCESS', 'LOGOUT_SUCCESS', 'SCREEN_VIEW', 'VIDEO_PLAY', 'VIDEO_PAUSE', 'VIDEO_PROGRESS', 'AD_START', 'AD_COMPLETE', 'COIN_CLAIM'
+  screen    String?      // e.g. 'Home', 'Watch', 'Wallet', 'Profile', 'Notifications', 'Settings'
+  targetId  String?      // e.g. movieId, adCampaignId, notificationId
+  metadata  Json?        // e.g. watch duration, ad duration, coin amount, search query, etc.
+  platform  String       @default("android") // 'android' | 'ios' | 'web'
+  ipAddress String?
+  userAgent String?
+  createdAt DateTime     @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([category, createdAt])
+  @@index([action])
+  @@index([createdAt])
+}

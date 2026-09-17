@@ -1,0 +1,278 @@
+enum MediaType {
+  MOVIE
+  SERIES
+}
+enum ProcessingStatus {
+  UPLOAD_PENDING
+  UPLOADING
+  UPLOADED
+  QUEUED
+  PROCESSING
+  READY
+  FAILED
+}
+model Media {
+  id          String        @id @default(uuid())
+  type        MediaType     @default(MOVIE)
+  title       String
+  description String?
+
+  // Visual Assets
+  posterUrl   String? // Vertical Poster
+  backdropUrl String? // Horizontal Backdrop
+  logoUrl     String? // Transparent Logo
+  trailerUrl  String? // Promotional Trailer
+
+  // Shared Metadata
+  genre             String[] @default([])
+  cast              String[] @default([])
+  director          String?
+  writer            String?
+  releaseYear       Int?
+  languages         String[] @default(["en"])
+  rating            Float    @default(0.0)
+  contentRating     String? // UA, A, PG-13
+  maturityRating    String? // 13+, 18+, etc.
+  contentAdvisories String[] @default([])
+  category          String   @default("Movie")
+  tags              String? // Comma separated
+  keywords          String? // Comma separated
+  hashtags          String? // Comma separated
+
+  // Movie specific (Series will use Episode urls)
+  url       String? // This will be the HLS Master Playlist URL
+  masterUrl String? // The original uploaded file in S3
+  duration  Int     @default(0) // Duration in seconds
+  size      BigInt  @default(0) // File size in bytes
+
+  // Metadata resolved during transcoding
+  thumbnailUrl String?
+  codec        String?
+  width        Int?
+  height       Int?
+  bitrate      Int?
+
+  // Transcoding State
+  processingStatus   ProcessingStatus @default(UPLOAD_PENDING)
+  processingProgress Float            @default(0)
+  processingLog      String?          @db.Text
+
+  // Flags
+  isFeatured  Boolean   @default(false)
+  isTrending  Boolean   @default(false)
+  isActive    Boolean   @default(true)
+  scheduledAt DateTime? // Future release date
+
+  episodes        Episode[]
+  sessions        WatchSession[]
+  watchlists      WatchlistItem[]
+  transcodingJobs TranscodingJob[]
+
+  // Normalized Tracks
+  audioTracks    AudioTrack[]
+  subtitleTracks SubtitleTrack[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([isActive])
+  @@index([type])
+}
+
+model Episode {
+  id          String  @id @default(uuid())
+  mediaId     String
+  title       String
+  description String?
+
+  seasonNumber  Int
+  episodeNumber Int
+
+  url       String? // This will be the HLS Master Playlist URL
+  masterUrl String? // The original uploaded file in S3
+  duration  Int     @default(0)
+  thumbnail String?
+  size      BigInt  @default(0)
+
+  // Metadata resolved during transcoding
+  thumbnailUrl String?
+  codec        String?
+  width        Int?
+  height       Int?
+  bitrate      Int?
+
+  // Normalized Tracks
+  audioTracks    AudioTrack[]
+  subtitleTracks SubtitleTrack[]
+  transcodingJobs TranscodingJob[]
+
+  // Transcoding State
+  processingStatus   ProcessingStatus @default(UPLOAD_PENDING)
+  processingProgress Float            @default(0)
+  processingLog      String?          @db.Text
+
+  media    Media          @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  sessions WatchSession[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([mediaId])
+}
+
+model AudioTrack {
+  id        String   @id @default(uuid())
+  mediaId   String?
+  episodeId String?
+  language  String   // e.g., "Hindi"
+  url       String?  // S3/CloudFront URL
+  name      String   // e.g., "Hindi (Desi Mix)"
+  isDefault Boolean  @default(false)
+  
+  media     Media?   @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  episode   Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mediaId])
+  @@index([episodeId])
+}
+
+model SubtitleTrack {
+  id        String   @id @default(uuid())
+  mediaId   String?
+  episodeId String?
+  language  String   // e.g., "English"
+  url       String?   
+  name      String   
+  format    String   @default("vtt") // vtt, srt, etc.
+  isDefault Boolean  @default(false)
+  
+  media     Media?   @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  episode   Episode? @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mediaId])
+  @@index([episodeId])
+}
+
+model WatchSession {
+  id        String  @id @default(uuid())
+  userId    String
+  mediaId   String
+  episodeId String? // Null for standalone movies
+
+  // tracking
+  startedAt  DateTime @default(now())
+  lastSeenAt DateTime @updatedAt
+
+  watchDuration  Int   @default(0) // legacy
+  totalWatchTime Int   @default(0) // Total seconds watched
+  progress       Float @default(0) // Normalized 0-1
+
+  isCompleted  Boolean @default(false)
+  lastPosition Int     @default(0)
+  skipCount    Int     @default(0)
+
+  createdAt DateTime @default(now())
+  
+  country   String? // ISO Code (e.g., "IN", "US")
+  state     String? // e.g., "MH" (Maharashtra)
+
+  user    User     @relation(fields: [userId], references: [id])
+  media   Media    @relation(fields: [mediaId], references: [id])
+  episode Episode? @relation(fields: [episodeId], references: [id])
+
+  @@unique([userId, mediaId, episodeId])
+  @@index([userId])
+  @@index([mediaId])
+}
+
+model HomeConfig {
+  id                 String   @id @default("singleton")
+  featuredMediaId    String?
+  trendingMediaIds   String[] @default([])
+  newReleaseMediaIds String[] @default([])
+  topMovieMediaIds   String[] @default([])
+  topSeriesMediaIds  String[] @default([])
+  enabledCategories  String[] @default(["Education", "Action", "Comedy", "Thriller", "Drama", "Horror", "Romance", "Tech", "Islamic", "Gaming", "Kids", "Sports"])
+
+  updatedAt DateTime @updatedAt
+}
+
+model ExploreConfig {
+  id              String  @id @default("singleton")
+  featuredMediaId String?
+  // Array of objects { title: string, genre: string } stored as Json
+  rows            Json? // [ { "title": "Action & Adrenaline", "genre": "action" }, ... ]
+
+  updatedAt DateTime @updatedAt
+}
+
+model Watchlist {
+  id          String  @id @default(uuid())
+  userId      String
+  title       String
+  description String?
+  isPublic    Boolean @default(false)
+
+  user  User            @relation(fields: [userId], references: [id])
+  items WatchlistItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+}
+
+model WatchlistItem {
+  id          String @id @default(uuid())
+  watchlistId String
+  mediaId     String
+  order       Int    @default(0)
+
+  watchlist Watchlist @relation(fields: [watchlistId], references: [id], onDelete: Cascade)
+  media     Media     @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([watchlistId, mediaId])
+  @@index([watchlistId])
+  @@index([mediaId])
+}
+model TranscodingJob {
+  id        String           @id @default(uuid())
+  mediaId   String
+  episodeId String?
+
+  media     Media            @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+  episode   Episode?         @relation(fields: [episodeId], references: [id], onDelete: Cascade)
+  
+  qualities String[]
+  priority  Int              @default(0)
+  status    ProcessingStatus @default(QUEUED)
+  
+  error     String?          @db.Text
+  attempts  Int              @default(0)
+  
+  createdAt DateTime         @default(now())
+  updatedAt DateTime         @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+}
+
+model SearchQuery {
+  id           String   @id @default(uuid())
+  query        String
+  resultsCount Int      @default(0)
+  userId       String?
+  
+  user         User?    @relation(fields: [userId], references: [id])
+
+  createdAt    DateTime @default(now())
+  
+  @@index([query])
+  @@index([createdAt])
+}

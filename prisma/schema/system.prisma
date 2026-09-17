@@ -1,0 +1,54 @@
+model SystemSettings {
+  id                    String   @id @default("singleton")
+  rateLimitLimit        Int      @default(30)
+  gatewayAdminKey       String   @default("nawed-api-key") // fallback or default key
+  tokenRotationEnabled  Boolean  @default(true)
+  referralCodeLength    Int      @default(6)
+  referralCodePrefix    String   @default("KUBER")
+
+  appVersion            String   @default("1.0.0")
+  appDownloadUrl        String   @default("")
+  appForceUpdate        Boolean  @default(false)
+  maintenanceMode       Boolean  @default(false)
+  maintenanceMessage    String   @default("We are upgrading our servers. Please check back soon!")
+  
+  walletEnabled         Boolean  @default(true)
+  adsEnabled            Boolean  @default(true)
+
+  updatedAt             DateTime @updatedAt
+}
+
+model SystemError {
+  id        String   @id @default(uuid())
+  project   String   // "backend" | "web-admin" | "mobile-app"
+  title     String
+  culprit   String
+  stack     String?
+  level     String   @default("error") // "fatal" | "error" | "warning"
+  count     Int      @default(1)
+  users     Int      @default(1)
+  status    String   @default("unresolved") // "unresolved" | "resolved" | "ignored"
+  lastSeen  DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  @@unique([project, title, culprit])
+}
+
+model SystemLog {
+  id          String   @id @default(uuid())
+  project     String   // "backend" | "web-admin" | "mobile-app"
+  userId      String?
+  userEmail   String?
+  userRole    String   @default("guest") // "admin" | "user" | "guest"
+  action      String   // e.g. "USER_LOGIN", "WATCH_VIDEO_START", "UPDATE_AD_CAMPAIGN"
+  details     String?  @db.Text
+  ipAddress   String?
+  userAgent   String?
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([action])
+}
+
+
