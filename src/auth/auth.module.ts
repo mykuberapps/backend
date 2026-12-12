@@ -3,7 +3,6 @@ import { AuthController } from './auth.controller';
 import { FirebaseService } from '../firebase/firebase.service';
 import { JwtModule } from '@nestjs/jwt';
 import { ConfigModule, ConfigService } from '@nestjs/config';
-import { PrismaService } from '../prisma.service';
 import { ReferralService } from '../admin/referral.service';
 import { MailModule } from '../mail/mail.module';
 
@@ -24,7 +23,7 @@ import { MailModule } from '../mail/mail.module';
     }),
   ],
   controllers: [AuthController],
-  providers: [FirebaseService, PrismaService, ReferralService],
+  providers: [FirebaseService, ReferralService],
   exports: [JwtModule],
 })
 export class AuthModule {}

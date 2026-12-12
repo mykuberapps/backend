@@ -5,6 +5,10 @@ import { Reflector } from '@nestjs/core';
 
 @Injectable()
 export class DynamicThrottlerGuard extends throttler.ThrottlerGuard {
+  private cachedLimit: number | null = null;
+  private cacheExpiresAt = 0;
+  private readonly cacheTtlMs = 30_000;
+
   constructor(
     @throttler.InjectThrottlerOptions() options: throttler.ThrottlerModuleOptions,
     @throttler.InjectThrottlerStorage() storageService: throttler.ThrottlerStorage,
@@ -15,9 +19,17 @@ export class DynamicThrottlerGuard extends throttler.ThrottlerGuard {
   }
 
   protected async handleRequest(requestProps: any): Promise<boolean> {
+    const now = Date.now();
+    if (this.cachedLimit !== null && now < this.cacheExpiresAt) {
+      requestProps.limit = this.cachedLimit;
+      return super.handleRequest(requestProps);
+    }
+
     try {
       const settings = await this.prisma.systemSettings.findFirst();
       if (settings) {
+        this.cachedLimit = settings.rateLimitLimit;
+        this.cacheExpiresAt = now + this.cacheTtlMs;
         requestProps.limit = settings.rateLimitLimit;
       }
     } catch (err) {

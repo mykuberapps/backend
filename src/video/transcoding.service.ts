@@ -138,6 +138,17 @@ export class TranscodingService implements OnModuleInit {
   async enqueueTranscoding(options: TranscodeOptions) {
     const jobStatus = options.status || 'QUEUED';
     this.logger.log(`📥 [TRANSCODER_QUEUE] Enqueueing job for ${options.episodeId ? 'EPISODE' : 'MEDIA'}: ${options.episodeId || options.mediaId} with status ${jobStatus}`);
+
+    // Safety guard: Check if item already has .m3u8 as masterUrl or is an invalid transcode candidate
+    if (jobStatus === 'QUEUED') {
+      const targetItem = options.episodeId
+        ? await this.prisma.episode.findUnique({ where: { id: options.episodeId } })
+        : await this.prisma.media.findUnique({ where: { id: options.mediaId } });
+      if (targetItem?.masterUrl && targetItem.masterUrl.includes('.m3u8')) {
+        this.logger.warn(`⚠️ [TRANSCODER_QUEUE] Skipped enqueueing job for ${options.episodeId ? 'EPISODE' : 'MEDIA'} ${options.episodeId || options.mediaId}: masterUrl is already an HLS playlist (${targetItem.masterUrl})`);
+        return null;
+      }
+    }
     
     if (jobStatus === 'QUEUED') {
       if (options.episodeId) {

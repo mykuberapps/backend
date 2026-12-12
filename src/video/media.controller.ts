@@ -317,6 +317,12 @@ export class MediaAdminController {
   @Put(':id')
   async update(@Param('id') id: string, @Body() body: any) {
     const { qualitiesToCreate, ...rest } = body;
+
+    // Prevent accidental masterUrl pollution with .m3u8 playlist URLs
+    if (rest.masterUrl && rest.masterUrl.includes('.m3u8')) {
+      if (!rest.url) rest.url = rest.masterUrl;
+      delete rest.masterUrl;
+    }
     
     // Fetch the existing media details (including episodes) to compare
     const existing = await this.mediaService.findOne(id).catch(() => null);
@@ -328,9 +334,10 @@ export class MediaAdminController {
         for (const ep of (media as any).episodes) {
           // Find if this episode existed before and what its masterUrl was
           const existingEp = existing?.episodes?.find((e: any) => e.id === ep.id);
-          const isNewEpisode = !existingEp;
-          const masterUrlChanged = existingEp && ep.masterUrl && existingEp.masterUrl !== ep.masterUrl;
-          const notTranscodedYet = !ep.url;
+          const isMasterValid = ep.masterUrl && !ep.masterUrl.includes('.m3u8');
+          const isNewEpisode = !existingEp && isMasterValid;
+          const masterUrlChanged = isMasterValid && existingEp && existingEp.masterUrl !== ep.masterUrl;
+          const notTranscodedYet = !ep.url && isMasterValid;
 
           if (isNewEpisode || masterUrlChanged || notTranscodedYet) {
             // Clear the HLS URL so players don't play the stale stream
@@ -347,8 +354,9 @@ export class MediaAdminController {
           }
         }
       } else if ((media as any).type === 'MOVIE') {
-        const masterUrlChanged = existing && (media as any).masterUrl && existing.masterUrl !== (media as any).masterUrl;
-        const notTranscodedYet = !(media as any).url;
+        const isMasterValid = (media as any).masterUrl && !(media as any).masterUrl.includes('.m3u8');
+        const masterUrlChanged = isMasterValid && existing && existing.masterUrl !== (media as any).masterUrl;
+        const notTranscodedYet = !(media as any).url && isMasterValid;
         const isAlreadyActive = existing && (existing.processingStatus === 'PROCESSING' || existing.processingStatus === 'QUEUED');
 
         if ((masterUrlChanged || notTranscodedYet) && !isAlreadyActive) {

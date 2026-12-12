@@ -16,13 +16,14 @@ import { BullBoardModule } from '@bull-board/nestjs';
 import { ExpressAdapter } from '@bull-board/express';
 import { AdModule } from './ad/ad.module';
 import { DynamicThrottlerGuard } from './auth/dynamic-throttler.guard';
-import { PrismaService } from './prisma.service';
+import { PrismaModule } from './prisma.module';
 import { AppExceptionFilter } from './app-exception.filter';
 import { AuditInterceptor } from './admin/audit.interceptor';
 
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    PrismaModule,
     BullModule.forRootAsync({
       useFactory: () => ({
         connection: {
@@ -51,7 +52,6 @@ import { AuditInterceptor } from './admin/audit.interceptor';
   controllers: [AppController],
   providers: [
     AppService,
-    PrismaService,
     {
       provide: APP_GUARD,
       useClass: DynamicThrottlerGuard,

@@ -222,6 +222,12 @@ export class MediaService {
   async update(id: string, data: any) {
     const { standardizeLanguage } = require('../utils/language.utils');
     const { episodes, audioTracks, subtitleTracks, ...mediaData } = data;
+
+    // Prevent accidental masterUrl pollution with .m3u8 playlist URLs
+    if (mediaData.masterUrl && mediaData.masterUrl.includes('.m3u8')) {
+      if (!mediaData.url) mediaData.url = mediaData.masterUrl;
+      delete mediaData.masterUrl;
+    }
     
     // Standardize top-level languages if provided
     if (mediaData.languages && Array.isArray(mediaData.languages)) {
@@ -1377,6 +1383,12 @@ export class MediaService {
   }) {
     const { episodeId, ...updateData } = data;
     const { standardizeLanguage } = require('../utils/language.utils');
+
+    // Prevent accidental masterUrl pollution with .m3u8 playlist URLs
+    if (updateData.masterUrl && updateData.masterUrl.includes('.m3u8')) {
+      if (!updateData.url) updateData.url = updateData.masterUrl;
+      delete updateData.masterUrl;
+    }
 
     if (episodeId) {
       const updatedEpisode = await this.prisma.episode.update({
