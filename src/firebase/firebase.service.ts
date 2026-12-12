@@ -1,5 +1,6 @@
 import { Injectable, OnModuleInit, Logger } from '@nestjs/common';
 import * as admin from 'firebase-admin';
+import * as fs from 'fs';
 import * as path from 'path';
 
 @Injectable()
@@ -7,20 +8,30 @@ export class FirebaseService implements OnModuleInit {
   private readonly logger = new Logger(FirebaseService.name);
 
   onModuleInit() {
-    if (admin.apps.length === 0) {
-      try {
-        const serviceAccountPath = path.resolve(process.cwd(), 'my-kuber-app-firebase-adminsdk-fbsvc-026e60eec4.json');
-        
-        admin.initializeApp({
-          credential: admin.credential.cert(serviceAccountPath),
-        });
+    if (admin.apps.length > 0) return;
 
-        this.logger.log('🔥 Firebase Admin SDK initialized successfully');
-      } catch (error) {
-        this.logger.error('❌ Failed to initialize Firebase Admin. Did you add firebase-service-account.json?');
-        // Fallback for development if file is missing (will error on verification)
-        admin.initializeApp();
-      }
+    const candidates = [
+      process.env.FIREBASE_SERVICE_ACCOUNT_PATH,
+      path.resolve(process.cwd(), 'my-kuber-app-firebase-adminsdk-fbsvc-026e60eec4.json'),
+      path.resolve(process.cwd(), 'firebase-service-account.json'),
+    ].filter((p): p is string => Boolean(p));
+
+    const serviceAccountPath = candidates.find((p) => fs.existsSync(p));
+
+    if (!serviceAccountPath) {
+      this.logger.warn(
+        'Firebase Admin SDK not initialized: no service account JSON found (checked FIREBASE_SERVICE_ACCOUNT_PATH, my-kuber-app-firebase-adminsdk-fbsvc-026e60eec4.json, firebase-service-account.json).',
+      );
+      return;
+    }
+
+    try {
+      admin.initializeApp({
+        credential: admin.credential.cert(serviceAccountPath),
+      });
+      this.logger.log('🔥 Firebase Admin SDK initialized successfully');
+    } catch (error: any) {
+      this.logger.warn(`Firebase Admin SDK initialization failed: ${error?.message || error}`);
     }
   }
 
